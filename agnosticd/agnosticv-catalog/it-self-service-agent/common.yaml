@@ -2,27 +2,31 @@
 # =============================================================================
 # AgnosticV Catalog Item — common.yaml
 # IT Self-Service Agent (Laptop Refresh) on Red Hat OpenShift AI
+# PRODUCTION mode, minimally sized for a SINGLE demo user (ephemeral)
 # =============================================================================
 #
-# Platform: AWS (cloud_provider: ec2 / env_type: ocp4-cluster). Uses the AWS
-# IAM credentials + pull secret to IPI-install a GPU-enabled OpenShift 4
-# cluster, layer on the operators the demo's PRODUCTION MODE needs, serve
-# Llama-3.3-70B in-cluster on GPU, and deploy the application Helm chart from
-# the personal fork **via GitOps** (OpenShift GitOps / ArgoCD).
+# Platform: AWS (cloud_provider: ec2 / env_type: ocp4-cluster). IPI-installs a
+# small GPU-enabled OpenShift 4 cluster, installs the PRODUCTION-mode operators
+# (Knative Eventing + Kafka + RHOAI + GPU), serves Llama-3.1-8B in-cluster on a
+# single GPU, and deploys the app Helm chart from the personal fork via GitOps.
 #
-# Source application (deployed via GitOps):
-#   https://github.com/HugoPfeffer/openshift-ai-servicenow-demo  (helm/ chart)
-# Demo README........: ./README.md
+# Source app (via GitOps): https://github.com/HugoPfeffer/openshift-ai-servicenow-demo (helm/)
+# Demo README ...........: ./README.md
 #
-# This file is the RHDP/Babylon catalog form (vars + __meta__). For a
-# babylon-free standalone deployment, use config.yaml (same vars, no __meta__).
+# RHDP/Babylon catalog form (vars + __meta__). For babylon-free standalone use,
+# see config.yaml (identical vars, no __meta__). Full configuration knob ->
+# file mapping is documented in CONFIGURATION.md.
 #
 # ----------------------------------------------------------------------------
+# Topology: 4 nodes — 3 control-plane + 1 GPU worker that hosts EVERYTHING
+# (untainted). The 8B model claims the GPU via a nvidia.com/gpu request; the
+# operators/app share the node's CPU/RAM. Minimal node count for one user.
+#
 # ACCESS ASSUMPTIONS:
-#   AVAILABLE : AWS IAM creds (access key id + secret + STS session token),
+#   AVAILABLE : AWS IAM creds (key id + secret + STS session token),
 #               a Red Hat employee account, and an OpenShift PULL_SECRET.
-#   NOT AVAIL : every other credential (HF token, ServiceNow, Slack, SMTP,
-#               Langfuse, …) — placeholders, catalogued in CATALOG_ITEM.md.
+#   NOT AVAIL : HF token (REQUIRED, placeholder), plus all optional-integration
+#               creds — catalogued in CONFIGURATION.md / CATALOG_ITEM.md.
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -40,9 +44,9 @@
 # ---------------------------------------------------------------------------
 # Mandatory AgnosticD variables — AWS platform
 # ---------------------------------------------------------------------------
-cloud_provider: ec2            # AWS
-env_type: ocp4-cluster         # ansible/configs/ocp4-cluster
-software_to_deploy: openshift4 # IPI install of OpenShift 4
+cloud_provider: ec2
+env_type: ocp4-cluster
+software_to_deploy: openshift4
 
 platform: labs
 purpose: development
@@ -50,34 +54,34 @@ purpose: development
 # ---------------------------------------------------------------------------
 # AWS placement
 # ---------------------------------------------------------------------------
-# g6e (L40S) GPU instances are region/AZ limited — us-east-1/us-east-2 safest.
 aws_region: us-east-2
 key_name: "{{ ssa_key_name | default('CHANGE_ME_EC2_KEY_PAIR_NAME') }}"
 
 # ---------------------------------------------------------------------------
-# OpenShift version (demo production mode requires >= 4.17)
+# OpenShift version (production eventing mode requires >= 4.17)
 # ---------------------------------------------------------------------------
 ocp4_installer_version: "4.18"
-# ocp4_pull_secret supplied by /includes/secrets/ocp4_token.yaml (or secrets.yaml).
 
 # ---------------------------------------------------------------------------
-# Control plane / workers
+# Cluster topology — 4 nodes (single-user minimal)
+# 3 control-plane + 1 GPU worker (untainted, hosts platform + app + model).
+#   g6e.4xlarge : 16 vCPU / 128 GiB / 1x L40S (48 GB)  <- default
+#   g5.4xlarge  : 16 vCPU /  64 GiB / 1x A10G (24 GB)  <- cheaper; fits 8B
 # ---------------------------------------------------------------------------
 master_instance_type: "m6i.2xlarge"
 master_instance_count: 3
-worker_instance_type: "m6i.4xlarge"
-worker_instance_count: 3
+worker_instance_type: "g6e.4xlarge"
+worker_instance_count: 1
 
 # ===========================================================================
-# Day-2 workloads — ORDER MATTERS (NFD+GPU before AI serving; GitOps operator
-# before gitops_bootstrap).
+# Day-2 workloads — production operators + GPU + in-cluster model + GitOps.
+# No ocp4_workload_machinesets: the single default worker IS the GPU node.
 # ===========================================================================
 infra_workloads:
   - ocp4_workload_authentication      # htpasswd cluster-admin
   - ocp4_workload_le_certificates     # Let's Encrypt ingress certs
-  - ocp4_workload_machinesets         # GPU MachineSet (groups below)
   - ocp4_workload_nvidia_gpu_setup    # NFD + NVIDIA GPU operator
-  - ocp4_workload_rhods_olm           # Red Hat OpenShift AI
+  - ocp4_workload_rhods_olm           # Red Hat OpenShift AI (RHOAI)
   - ocp4_workload_serverless          # OpenShift Serverless (Knative Eventing)
   - ocp4_workload_amq_streams         # Streams for Apache Kafka operator
   - ocp4_workload_openshift_gitops    # OpenShift GitOps (ArgoCD) operator
@@ -95,23 +99,6 @@ ocp4_workload_authentication_idm_type: htpasswd
 ocp4_workload_authentication_admin_user: admin
 ocp4_workload_authentication_htpasswd_user_count: 0
 ocp4_workload_authentication_remove_kubeadmin: true
-
-# ===========================================================================
-# Workload: ocp4_workload_machinesets — GPU worker pool
-# 1 x g6e.12xlarge = 4 x NVIDIA L40S (192 GiB) for Llama-3.3-70B-w8a8.
-# ===========================================================================
-ocp4_workload_machinesets_wait_for_nodes: true
-ocp4_workload_machinesets_machineset_groups:
-  - name: gpu
-    autoscale: false
-    total_replicas: 1
-    role: gpu
-    instance_type: "g6e.12xlarge"     # alt: g5.48xlarge (8x A10G)
-    root_volume_size: 300
-    taints:
-      - key: "g5-gpu"                 # == app SAFETY_TOLERATION / chart tolerations
-        value: "true"
-        effect: NoSchedule
 
 # ===========================================================================
 # Workload: ocp4_workload_nvidia_gpu_setup
@@ -133,7 +120,8 @@ ocp4_workload_openshift_gitops_channel: latest
 
 # ===========================================================================
 # Workload: ocp4_workload_gitops_bootstrap — GitOps demo delivery
-# helm_values MUST be a dict; mirrors helm/values-production.yaml (verify keys).
+# helm_values use the chart's REAL value paths (verified). PRODUCTION profile,
+# in-cluster 8B model. See CONFIGURATION.md for the full knob mapping.
 # ===========================================================================
 ocp4_workload_gitops_bootstrap_repo_url: https://github.com/HugoPfeffer/openshift-ai-servicenow-demo.git
 ocp4_workload_gitops_bootstrap_repo_revision: main
@@ -141,34 +129,44 @@ ocp4_workload_gitops_bootstrap_repo_path: helm
 ocp4_workload_gitops_bootstrap_namespace: openshift-gitops
 ocp4_workload_gitops_bootstrap_application_wait: true
 ocp4_workload_gitops_bootstrap_helm_values:
-  LLM: "llama-3-3-70b-instruct-w8a8"
-  LLM_ID: "llama-3-3-70b-instruct-w8a8"
-  LLM_MAX_TOKENS: 2048
-  SAFETY_TOLERATION: "g5-gpu"
-  HF_TOKEN: "{{ hf_token }}"                          # REQUIRED — secrets.yaml
-  POSTGRES_USER: "postgres"
-  POSTGRES_DBNAME: "rag_blueprint"
-  POSTGRES_PASSWORD: "{{ ssa_database_password }}"    # secrets.yaml
-  servicenow_enabled: false
-  SERVICENOW_INSTANCE_URL: "{{ servicenow_instance_url | default('') }}"
-  SERVICENOW_API_KEY: "{{ servicenow_api_key | default('') }}"
-  SERVICENOW_LAPTOP_REFRESH_ID: "{{ servicenow_laptop_refresh_id | default('') }}"
-  slack_enabled: false
-  SLACK_BOT_TOKEN: "{{ slack_bot_token | default('') }}"
-  SLACK_SIGNING_SECRET: "{{ slack_signing_secret | default('') }}"
-  email_enabled: false
-  SMTP_HOST: "{{ smtp_host | default('') }}"
-  SMTP_USERNAME: "{{ smtp_username | default('') }}"
-  SMTP_PASSWORD: "{{ smtp_password | default('') }}"
-  IMAP_HOST: "{{ imap_host | default('') }}"
-  safety_enabled: false
-  SAFETY: "llama-guard-3-8b"
-  SAFETY_ID: "meta-llama/Llama-Guard-3-8B"
-  PROMPTGUARD_ENABLED: false
-  LANGFUSE_ENABLED: false
-  LANGFUSE_PUBLIC_KEY: "{{ langfuse_public_key | default('') }}"
-  LANGFUSE_SECRET_KEY: "{{ langfuse_secret_key | default('') }}"
-  OTEL_EXPORTER_OTLP_ENDPOINT: "{{ otel_exporter_otlp_endpoint | default('') }}"
+  llm-service:
+    enabled: true                       # in-cluster GPU serving
+    secret:
+      hf_token: "{{ hf_token }}"        # HF_TOKEN — REQUIRED
+  global:
+    models:
+      llama-3-1-8b-instruct:            # == LLM
+        enabled: true
+        id: "meta-llama/Llama-3.1-8B-Instruct"
+        maxTokens: 2048
+  requestManagement:
+    knative:
+      eventing:
+        enabled: true                   # production eventing
+      mockEventing:
+        enabled: false
+    kafka:
+      replicas: 1                       # single broker (one user)
+    requestManager:
+      replicas: 1
+    integrationDispatcher:
+      replicas: 1
+    agentService:
+      replicas: 1
+  pgvector:
+    secret:
+      user: "postgres"
+      dbname: "rag_blueprint"
+      password: "{{ ssa_database_password }}"
+  mockServiceNow:
+    enabled: true
+  security:
+    slack:
+      botToken: "{{ slack_bot_token | default('') }}"
+      signingSecret: "{{ slack_signing_secret | default('') }}"
+    apiKeys:
+      snowIntegration: "{{ servicenow_api_key | default('') }}"
+  otelExporter: "{{ otel_exporter_otlp_endpoint | default('') }}"
 
 # ---------------------------------------------------------------------------
 # Babylon / RHDP catalog metadata
@@ -199,7 +197,7 @@ __meta__:
         catch_all: false   # let remove_workloads run before sandbox release
 
   tower:
-    timeout: 18000   # 5 h — GPU cluster install + RHOAI + model pull is slow
+    timeout: 14400   # 4 h — small GPU cluster + RHOAI + 8B model pull
 
   catalog:
     namespace: babylon-catalog-{{ stage | default('?') }}
