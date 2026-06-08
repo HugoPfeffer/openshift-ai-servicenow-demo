@@ -1,0 +1,118 @@
+= Overview
+include::partial$_attributes.adoc[]
+
+== Background
+
+Many organizations are exploring how generative AI can improve routine IT processes.
+Red Hat's own IT team ran a pilot on this concept and shared the lessons learned openly.
+This demo is built on that real-world experience.
+
+The use case is laptop refresh: an employee wants to request a new laptop, but today that means
+figuring out whether they are eligible, navigating a catalog, gathering the right information,
+and submitting a ticket that actually passes review.
+That process is slow, inconsistent, and frustrating for everyone involved.
+
+This demo shows how a conversational AI agent, running on {product_name} {ocp_version},
+replaces that friction with a guided self-service experience that is faster for the employee
+and produces higher-quality tickets for the IT team.
+
+== Problem breakdown
+
+Laptop refresh is a representative case for a class of IT processes with the same failure modes.
+
+* *Slow requests.* Employees spend time working out eligibility, available options, and required fields.
+  Submissions stall when that information is hard to find.
+* *Low compliance.* Requests that do not meet process standards come in anyway, triggering manual review and rework.
+* *Rejected or incomplete tickets.* Missing or incorrect information causes back-and-forth between the employee and IT.
+* *Long ticket close time.* Idle tickets waiting for corrections reduce throughput and raise cost-to-serve.
+
+== Solution overview
+
+The demo shows a reusable, event-driven agent platform on {product_name}.
+
+A *Request Manager* accepts requests from existing employee channels: Slack, Email, a web interface, or a direct API call.
+A *routing agent* interprets what the employee needs and hands the conversation to the appropriate specialist agent.
+For this demo, that specialist is the *laptop-refresh agent*.
+
+The agents are served by Llama 3.3 70B through Llama Stack and use LangGraph to manage conversation state across turns.
+RAG knowledge bases hold the refresh eligibility policy and the regional laptop catalog.
+An MCP server integrates with ServiceNow to create the final ticket.
+
+Distributed tracing with OpenTelemetry runs across the entire request flow, giving the operations team full visibility.
+
+== Business benefits
+
+* Employees spend less time completing common requests. The agent explains options and collects the right information in the conversation.
+* Compliance improves. The 3-year refresh policy is applied automatically and consistently on every request.
+* Fewer tickets are rejected. The agent gathers complete, correct information before submission.
+* Ticket close time decreases. Higher first-pass quality raises throughput and lowers cost-to-serve.
+
+== Value proposition
+
+Meet employees where they already work (Slack, Email) and let a reusable AI platform turn routine IT processes
+into fast, compliant, self-service conversations.
+
+Adding a new IT use case to this platform typically means adding an agent configuration, a knowledge base,
+and a set of MCP tools, not rebuilding the common infrastructure.
+
+== Key capabilities
+
+* *Conversational eligibility check.* The agent checks the 3-year refresh policy using a RAG knowledge base,
+  so the employee gets a clear answer in the conversation.
+* *Region-aware laptop catalog.* Options are filtered by region (NA, EMEA, APAC, LATAM) so only relevant
+  models appear.
+* *Automated ServiceNow ticket creation.* The agent calls ServiceNow through an MCP server and returns
+  the REQ number in the conversation.
+* *Email as authoritative identity.* The employee's email address ties their identity across all supported
+  channels consistently.
+* *Full observability.* OpenTelemetry distributed tracing covers every hop in the request flow.
+
+== Common customer questions
+
+The following questions come up regularly during this conversation.
+Use these talking points as a starting point and adapt to what the customer actually asks.
+
+*How does this integrate with our existing ITSM, such as ServiceNow?*
+
+The integration runs through an MCP server that authenticates with a service account and calls the ITSM API.
+The same pattern works for other backends. The agent never calls the ITSM directly. The MCP server is the integration boundary.
+
+NOTE: In some demo environments a mock ServiceNow instance is used in place of a live tenant.
+The ticket-creation step and the returned REQ number are part of the demo narrative regardless.
+
+*Can it use the channels our employees already use?*
+
+Yes. The Request Manager supports Slack, Email, a web interface, and a direct API.
+The employee's email address is the authoritative identity across all channels,
+so context is consistent regardless of where the request originates.
+
+*How do we trust a non-deterministic agent in production?*
+
+An evaluation framework generates a large set of synthetic conversations and validates them
+against business rules: is the policy applied correctly, is required information collected,
+is the ticket format correct?
+Regressions are caught before release, not after.
+
+*Do we need to rebuild the platform for each new IT process?*
+
+No. The Request Manager, routing agent, and observability stack are shared components.
+A new use case contributes an agent configuration, a knowledge base, and MCP tools.
+The common platform does not change.
+
+*What model does this use, and can we swap it?*
+
+The demo uses `{llm_model}` served through Llama Stack on {product_name}.
+Llama Stack's provider abstraction means the model can be changed by updating the provider configuration
+without rewriting the agent code.
+
+*How is this different from a simple chatbot?*
+
+A chatbot answers questions. This platform takes action: it checks eligibility against a policy,
+filters a catalog, and creates a real ticket in the ITSM system.
+The LangGraph conversation state lets the agent track what it has already collected and what it still needs
+before it can proceed to the next step.
+
+*Where can I read more about the Red Hat IT pilot this is based on?*
+
+The Red Hat AI Quickstart blog and developer articles describe the pilot and the design decisions.
+The source code is available at {demo_repo_url}[{demo_repo_url}^].

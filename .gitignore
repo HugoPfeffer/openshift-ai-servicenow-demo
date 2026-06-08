@@ -206,6 +206,10 @@ __marimo__/
 # Helm export (demo manifests; may contain mock secrets)
 ansible/helm-export/
 
+# AgnosticD real secrets (keep placeholders template tracked, never real creds)
+agnosticd/secrets.yaml
+!agnosticd/secrets.yaml.example
+
 # Helm Chart deployment tgz files
 helm/charts/*.tgz
 helm/tmpcharts*
@@ -215,3 +219,4 @@ evaluations/results/deep_eval_results/*.json
 # Os specific files
 .DS_Store
 *.iml
+.devcontainer

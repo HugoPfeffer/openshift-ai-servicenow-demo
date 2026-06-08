@@ -1,0 +1,380 @@
+= Live laptop refresh conversation
+include::partial$_attributes.adoc[]
+
+This module is your click-by-click script for the live laptop refresh conversation.
+Run through it in sequence and the audience will see the agent take an employee from
+"I need a new laptop" to a created ServiceNow ticket in a single short conversation --
+applying the refresh policy and presenting the right regional options automatically.
+
+*Demo goal:* Show the agent handling eligibility, catalog selection, and ticket creation
+end to end, then show that the same agent produces correct results for a different employee
+in a different region.
+
+*Estimated time:* ~20 minutes.
+
+== What you will show
+
+* The agent checks eligibility against the 3-year refresh policy automatically
+* Options are scoped to the employee's region without any filtering by the presenter
+* The agent confirms before acting, then creates a real ServiceNow REQ ticket
+* Different employees produce different, correct outcomes from the same agent
+
+---
+
+== Part 1: Start the conversation and check eligibility
+
+=== Know
+
+*Customer challenge*
+
+Employees do not know whether they are eligible for a refresh or what information a
+ticket requires, so requests stall or get rejected before they even reach IT.
+
+*Business impact*
+
+* Employees spend time chasing eligibility rules and required fields
+* IT re-handles incomplete requests, adding cycle time
+* Inconsistent application of the refresh policy creates compliance gaps
+
+*Value proposition*
+
+The agent retrieves the employee's current laptop and applies the 3-year refresh policy
+automatically, so eligibility is correct and explained in seconds.
+
+=== Show
+
+*What I say*
+
+"Most of your laptop refresh tickets start with an employee who is not sure if they even
+qualify. Watch the agent answer that instantly, using your real policy."
+
+*What I do*
+
+. Open a terminal in the Showroom Terminal tab.
+. Start an interactive chat session as employee `alice.johnson@company.com`:
++
+[source,role="execute"]
+----
+oc exec -it deploy/self-service-agent-request-manager -n {project_namespace} -- python test/chat-responses-request-mgr.py --user-id alice.johnson@company.com
+----
+. When the prompt appears, type the first message:
++
+[source,role="execute"]
+----
+I need help with my laptop refresh
+----
+
+*What they should notice*
+
+* The agent pulled the employee's actual laptop record without the employee providing it
+* Eligibility is justified with the laptop age versus the 3-year policy, not a guess
+* No forms, it is a conversation
+
+*Expected agent response*
+
+----
+Hello! I can help you with your laptop refresh request.
+
+I see you are currently using an HP EliteBook 840 G7, purchased on 2019-05-12,
+which is approximately 6 years old.
+
+Based on our 3-year laptop refresh policy, you are eligible for a new laptop.
+
+Would you like to see the available laptop options for your region?
+----
+
+[NOTE]
+====
+The exact wording will vary across model turns.
+The key facts (EliteBook 840 G7, the 2019 purchase date, and the eligibility conclusion) should always appear.
+====
+
+*Business value callout*
+
+This is the 3-year policy enforced automatically.
+The employee never has to look it up, and IT never has to correct a wrong eligibility claim.
+
+*If asked*
+
+[cols="1,3",options="header"]
+|===
+| Question | Talking point
+
+| Where does the laptop data come from?
+| An MCP server that looks up employee and laptop data. In production this is your ITSM or asset management source. In this environment it can be ServiceNow or mock employee data.
+
+| Where is the policy?
+| In a RAG knowledge base that the specialist agent queries, so the rule is consistent across every request and easy to update without a code change.
+|===
+
+---
+
+== Part 2: Present region-specific options
+
+=== Know
+
+*Customer challenge*
+
+Offering the wrong catalog for a region creates rejected requests and procurement headaches.
+Employees pick unavailable models, which adds back-and-forth between them and IT.
+
+*Business impact*
+
+* Wrong-region selections get bounced back before they can be fulfilled
+* Employees pick unavailable models, adding unnecessary back-and-forth
+
+*Value proposition*
+
+The agent presents only the laptop options valid for the employee's region, with specs and
+price, so the choice is right the first time.
+
+=== Show
+
+*What I say*
+
+"Now let's see the options. Notice these are scoped to the employee's region automatically."
+
+*What I do*
+
+. Continue the same session and type:
++
+[source,role="execute"]
+----
+I would like to see available laptop options
+----
+
+*What they should notice*
+
+* Options are region-aware (NA here; EMEA, APAC, and LATAM show a different set)
+* Each option includes the specs and price an employee needs to choose
+* The agent suggests considering job role and requirements before deciding
+
+*Expected agent response*
+
+----
+Here are the available laptop options for your region (NA):
+
+1. Apple MacBook Air M3 - $1,199
+   Target user: General productivity and knowledge workers
+   OS: macOS, Display: 13.6" Liquid Retina, Processor: Apple M3,
+   Memory: 8GB, Storage: 256GB SSD, Weight: 2.7 lbs
+
+2. Apple MacBook Pro 14 M3 Pro - $1,999
+   Target user: Power users and developers
+   OS: macOS, Display: 14.2" Liquid Retina XDR, Processor: Apple M3 Pro,
+   Memory: 18GB, Storage: 512GB SSD, Weight: 3.5 lbs
+
+3. Lenovo ThinkPad T14 Gen 5 Intel - $1,399
+   Target user: Business professionals requiring Windows compatibility
+   OS: Windows 11 Pro, Display: 14.0" IPS, Processor: Intel Core Ultra 7 165U,
+   Memory: 16GB, Storage: 512GB SSD, Weight: 2.81 lbs
+
+4. Lenovo ThinkPad P1 Gen 7 - $2,499
+   Target user: Engineers, data scientists, and power users
+   OS: Windows 11 Pro, Display: 16.0" IPS, Processor: Intel Core Ultra 9 185H,
+   Memory: 32GB, Storage: 1TB SSD, Weight: 3.95 lbs
+
+Please consider your job role and requirements when making your selection.
+Which option interests you?
+----
+
+*Business value callout*
+
+Right options, right region, first time.
+That means fewer rejected requests and less procurement rework.
+
+*If asked*
+
+[cols="1,3",options="header"]
+|===
+| Question | Talking point
+
+| Can we change the catalog?
+| Yes. The catalog lives in the knowledge base per region and is updated without code changes.
+  Add a model, remove one, or adjust pricing, and the agent picks it up on the next knowledge-base sync.
+|===
+
+---
+
+== Part 3: Confirm selection and create the ticket
+
+=== Know
+
+*Customer challenge*
+
+Tickets created without confirmation or with missing data slow everything down and erode
+trust in the automation.
+
+*Business impact*
+
+* Unconfirmed or incomplete tickets bounce between IT and the employee
+* Idle tickets increase time-to-close and cost-to-serve
+
+*Value proposition*
+
+The agent confirms the choice before acting, then creates a complete ServiceNow ticket
+with a REQ number, so the request is actionable immediately.
+
+=== Show
+
+*What I say*
+
+"The agent always confirms before it acts. Then it creates a complete ticket in your ITSM."
+
+*What I do*
+
+. Type your selection:
++
+[source,role="execute"]
+----
+I'd like option 1, the Apple MacBook Air M3
+----
+. When the agent asks for confirmation, approve:
++
+[source,role="execute"]
+----
+Yes, please create the ticket
+----
+
+*What they should notice*
+
+* The agent asks for explicit approval before creating the ticket
+* A real ServiceNow REQ ticket number is returned
+* The employee is told what happens next, with no ambiguity about the outcome
+
+*Expected agent response*
+
+----
+I have created a ServiceNow ticket for your laptop refresh request.
+
+Ticket number: REQ0012345
+Item: Apple MacBook Air M3
+Status: Submitted
+
+Your request will be handled by the IT Hardware Team.
+You will receive updates on your ticket via email.
+
+Is there anything else I can help you with?
+----
+
+[NOTE]
+====
+The REQ number will differ in each run.
+With ServiceNow configured this is a real ticket in your instance.
+If the environment uses a mock ServiceNow service, the REQ number is still returned and the demo narrative is identical.
+====
+
+// Optional visual: ServiceNow ticket-created confirmation message in the ITSM console.
+// TODO: add screenshot to content/modules/ROOT/assets/images/servicenow-ticket-created.png
+// image::servicenow-ticket-created.png[ServiceNow ticket created with REQ number,width=800,link=self,window=blank]
+
+*Business value callout*
+
+From "I need a laptop" to a complete, policy-compliant ServiceNow ticket in one short
+conversation, meaning shorter time-to-close and higher throughput for the IT team.
+
+*If asked*
+
+[cols="1,3",options="header"]
+|===
+| Question | Talking point
+
+| Does it create the ticket without asking?
+| No. Confirmation before ticket creation is a required behavior, validated by the
+  evaluation framework. A conversation that skips confirmation fails the regression suite.
+
+| Is the ticket real?
+| With ServiceNow configured it is a real REQ in your instance.
+  A mock ServiceNow service is available for environments without a live tenant.
+  The ticket-creation step and the returned REQ number are part of the demo narrative regardless.
+|===
+
+---
+
+== Part 4: Show variation across users (optional)
+
+=== Know
+
+*Customer challenge*
+
+Decision-makers want to know the agent is consistent, not scripted to one happy path.
+If a demo only shows one user, skepticism is reasonable.
+
+*Value proposition*
+
+Different employees produce different, correct outcomes (different regions and different
+eligibility) from the same agent, demonstrating that the behavior is policy-driven, not scripted.
+
+=== Show
+
+*What I say*
+
+"Let me prove this is not a single scripted path. Different employees get different, correct results."
+
+*What I do*
+
+. Exit the current session by pressing Ctrl-C twice in the terminal. This is a key press, not a copy/paste command.
+. Start a new session as a LATAM employee:
++
+[source,role="execute"]
+----
+oc exec -it deploy/self-service-agent-request-manager -n {project_namespace} -- python test/chat-responses-request-mgr.py --user-id maria.garcia@company.com
+----
+. Ask for options to show the LATAM catalog:
++
+[source,role="execute"]
+----
+I need help with my laptop refresh
+----
+. Optionally, start a third session to show a different eligibility outcome:
++
+[source,role="execute"]
+----
+oc exec -it deploy/self-service-agent-request-manager -n {project_namespace} -- python test/chat-responses-request-mgr.py --user-id john.doe@company.com
+----
+
+*What they should notice*
+
+* Region-specific catalogs differ by employee, so LATAM options are not the same as NA
+* Eligibility tracks each employee's actual laptop age, not a hardcoded result
+* Behavior is consistent across users, since the policy is the same and only the data differs
+
+*Business value callout*
+
+Consistent, policy-correct behavior across your workforce is the basis for trusting
+automation in production.
+This is not a scripted demo path; it is a live policy engine.
+
+*Presenter tip*
+
+If the audience asks about a process that is not yet implemented, for example, "can it change
+my email?", the routing agent will stay at the router level and will not hand off to a
+specialist, because only laptop refresh is implemented.
+Use the `reset` command followed by any message to restart a user's conversation from scratch.
+
+---
+
+== Troubleshooting
+
+The following issues can come up during the live demo. Check these before you present.
+
+* *Agent is slow to respond on the first turn.* The model is warming up. Llama 3.3 70B on the
+  GPU-served instance can take a few seconds on cold start. Allow startup time and narrate what
+  is happening while the audience waits.
+
+* *No laptop data for a user.* Confirm the email address is in the mock employee data set or
+  that `TEST_USERS` is configured. If ServiceNow is the source, verify the employee record
+  exists in that tenant.
+
+* *Conversation state is stuck.* Type `reset` and then send any message to start the
+  conversation fresh for that user ID.
+
+* *Need to confirm email integration health.* Run a health check against the integration
+  dispatcher:
++
+[source,role="execute"]
+----
+curl {openshift_console_url}/health/detailed
+----
++
+Replace the URL with the actual route for the `integration-dispatcher` service in your namespace.

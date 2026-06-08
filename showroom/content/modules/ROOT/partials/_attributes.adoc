@@ -1,0 +1,12 @@
+// Shared attributes for the IT Self-Service Agent demo.
+// Environment-specific values stay as {placeholders} and are resolved at deploy time.
+:ocp_version: 4.18
+:console_url: {openshift_console_url}
+:api_url: {openshift_api_url}
+:user: {user}
+:password: {password}
+:namespace: {project_namespace}
+:rhoai_dashboard_url: {rhoai_dashboard_url}
+:llm_model: llama-3-3-70b-instruct-w8a8
+:product_name: Red Hat OpenShift AI
+:demo_repo_url: https://github.com/rh-ai-quickstart/it-self-service-agent

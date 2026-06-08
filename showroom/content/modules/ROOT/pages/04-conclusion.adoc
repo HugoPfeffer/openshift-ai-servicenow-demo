@@ -1,0 +1,85 @@
+= Demo conclusion and next steps
+include::partial$_attributes.adoc[]
+
+Use this module to close the demo session.
+Summarize the business impact, reinforce the platform's key differentiators, and give the audience clear actions to take after the meeting.
+
+---
+
+== Summary
+
+=== Know: business impact
+
+The laptop refresh process represents a class of IT requests that share the same failure modes: employees do not know whether they qualify, they choose the wrong options, and the resulting tickets require rework before they can be fulfilled.
+
+The demo showed how a conversational AI agent, built on {product_name} {ocp_version}, removes each of those failure points from the workflow.
+
+*Business value demonstrated*
+
+* Employees spend less time completing common requests. The agent explains eligibility and collects the right information in the conversation, without requiring employees to read policy documents or navigate an ITSM form.
+* Compliance improves. The 3-year refresh policy is applied automatically and consistently on every request, not only when an IT agent happens to check.
+* Fewer tickets are rejected. The agent gathers complete, validated information before creating the ticket, so the first submission is the right submission.
+* Ticket close time decreases. Higher first-pass quality raises throughput and lowers cost-to-serve across the IT team.
+
+*Platform differentiators*
+
+* *Reusable by design.* Adding a new IT use case typically means adding an agent configuration, a knowledge base, and a set of MCP tools. The Request Manager, routing agent, and observability stack are shared and do not need to change.
+* *Meets employees where they are.* Slack, email, a web interface, and a direct API are all supported through one Request Manager. The employee's email address is the authoritative identity across every channel.
+* *Built for production on {product_name}.* Knative Eventing, Streams for Apache Kafka, and OpenTelemetry distributed tracing are running throughout the demo, not added later as an afterthought.
+* *Trustworthy automation.* An evaluation framework generates large sets of synthetic conversations and validates them against business rules, so regressions in policy compliance or ticket quality are caught before release.
+
+=== Show: capabilities demonstrated
+
+The live demo covered four capabilities in sequence.
+
+* *Conversational eligibility check.* The agent retrieved the employee's laptop record and applied the 3-year refresh policy automatically. The employee received a clear, justified answer in the conversation.
+* *Region-aware catalog presentation.* Options were scoped to the employee's region (NA, EMEA, APAC, or LATAM) without any filtering by the presenter. Each option included the specs and price needed to make an informed choice.
+* *Confirmation before action, then automated ticket creation.* The agent asked for explicit approval before calling ServiceNow. A complete REQ ticket was returned in the same conversation.
+* *Consistent behavior across employees.* A second session with a different employee and a different region produced different, correct results from the same agent, showing that the behavior is policy-driven, not scripted to a single happy path.
+
+*Technical highlights*
+
+* *Llama Stack + `{llm_model}` served in-cluster on GPU.* Enterprise-capable reasoning runs entirely within the cluster. Employee data and request context are not sent to an external model provider.
+* *LangGraph state machine with routing and specialist agents.* Reliable multi-turn handoffs let the routing agent collect intent and then pass a fully-formed session to the specialist, so context is never lost between turns.
+* *MCP servers as the integration boundary to ServiceNow.* The agent never calls the ITSM directly. The MCP server is the only integration point, making the backend swappable without changing agent code.
+* *OpenTelemetry distributed tracing across all components.* Every hop from the Request Manager through the Agent Service, Integration Dispatcher, MCP servers, and Llama Stack produces a trace. Non-deterministic agent behavior becomes debuggable in production.
+
+---
+
+== Next steps
+
+The following progression lets your team evaluate, validate, and then extend the platform at a pace that fits your environment.
+
+. *Evaluate in testing mode.* Clone the IT Self-Service Agent quickstart and deploy with `mock-eventing` mode enabled. This removes the Kafka and Knative Eventing dependencies, so you can explore the agent behavior and the evaluation framework on a smaller cluster.
+. *Pilot in production mode.* Deploy with Knative Eventing and Kafka enabled and connect a real ServiceNow instance. Run the evaluation suite against your actual policy documents to validate compliance before showing the agent to employees.
+. *Extend with a new use case.* Add your own IT process, for example access requests or software licensing, as a new specialist agent. Contribute an agent configuration, a knowledge base, and MCP tools; the common platform components stay unchanged.
+
+---
+
+== Q&A guidance
+
+The following questions come up most often after a live demo of this kind.
+
+*Do we have to host the 70B model ourselves?*
+
+You can serve `{llm_model}` in-cluster on GPU using the `llm-service` Helm chart included in the quickstart, or point the Llama Stack provider configuration at an external endpoint. A smaller-model path using Llama 4 Scout is also documented for environments where GPU capacity is limited.
+
+*How do we trust a non-deterministic agent?*
+
+The evaluation framework scores generated conversations against specific business metrics: is the policy applied correctly, is the required information collected, is the ticket format valid? The suite runs automatically and catches regressions before a release reaches production employees.
+
+*How hard is it to add a new use case?*
+
+In most cases, no changes are needed to the common components. A new specialist agent adds an agent configuration, a knowledge base for its policy and catalog data, and the MCP tools it needs to call the backend. The Request Manager and routing agent route to it without modification.
+
+---
+
+== References
+
+The following resources were used across the modules in this demo.
+
+* link:https://github.com/rh-ai-quickstart/it-self-service-agent[IT Self-Service Agent quickstart (source)^]. Used in all modules. Clone this repository to deploy the demo in your environment.
+* link:https://www.redhat.com/en/blog/manual-agentic-streamlining-it-processes-red-hat-openshift-ai[From manual to agentic: streamlining IT processes with {product_name} (business overview blog)^]. Used in the index, overview, and Module 1. Background on the Red Hat IT pilot that this demo is based on.
+* link:https://developers.redhat.com/articles/2026/01/26/ai-quickstart-self-service-agent-it-process-automation[AI quickstart: self-service agent for IT process automation (technical blog series)^]. Used in the index and overview. Design decisions and technical implementation detail for the platform architecture.
+* link:https://github.com/meta-llama/llama-stack[Llama Stack^]. Used in the technical architecture modules. The AI inference platform that serves `{llm_model}` and exposes the unified API for agents, tools, and vector stores.
+* link:https://modelcontextprotocol.io/[Model Context Protocol^]. Used in the technical architecture modules. The standardized tool interface that connects the agent to ServiceNow and other backend systems.

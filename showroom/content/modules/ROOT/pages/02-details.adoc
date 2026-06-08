@@ -1,0 +1,103 @@
+= Technical architecture and environment
+include::partial$_attributes.adoc[]
+
+This module gives you the architecture and environment context you need before running the live demo.
+The click-by-click walkthrough is in Module 1.
+Read through this once before presenting so the flow feels natural when you narrate it.
+
+== Platform architecture
+
+The demo runs on an event-driven AI agent platform deployed on {product_name}.
+At its core, a user sends a request through any channel (Slack, email, a REST API call, or a web form), and the platform routes it through a chain of agents until the request is fulfilled automatically.
+
+// Optional visual: top-level architecture diagram showing the channel -> Request Manager -> routing agent -> specialist agent -> MCP / knowledge-base flow.
+// TODO: add image file to content/modules/ROOT/assets/images/platform-architecture.png
+// image::platform-architecture.png[Platform architecture: channel to Request Manager to routing agent to specialist agent,link=self,window=blank]
+
+The five steps of every request are:
+
+. A user initiates a request through any communications channel (Slack, email, API, or web).
+. The Request Manager validates the request and routes it to the routing agent.
+. The routing agent interacts with the user to determine exactly what they need.
+. The routing agent hands the session to the appropriate specialist agent.
+. The specialist agent completes the request using knowledge bases and MCP servers.
+
+// Optional visual: sequence diagram showing the request flow across channels and components.
+// TODO: add image file to content/modules/ROOT/assets/images/request-flow-sequence.png
+// image::request-flow-sequence.png[Request flow sequence across channels and agent components,link=self,window=blank]
+
+== Core components
+
+The platform is made up of six components.
+Each one has a single responsibility so they can be developed, deployed, and scaled independently.
+
+* *Request Manager*: handles request routing, session and state management, and unified multi-channel processing.
+All incoming requests, regardless of channel, arrive here first.
+* *Agent Service*: runs AI agent processing with knowledge-base management and a LangGraph state machine.
+This is where the reasoning happens.
+* *Integration Dispatcher*: delivers outbound messages across channels (Slack, email, webhooks).
+* *MCP server (ServiceNow)*: a Model Context Protocol server that retrieves employee laptop information from ServiceNow and submits refresh requests on the user's behalf.
+* *Knowledge base*: a RAG knowledge base holding the laptop refresh policy and per-region laptop catalog options, served via a Llama Stack vector store.
+* *Shared models and clients*: database models, schemas, migrations, and inter-service HTTP clients used across all services.
+
+== AI stack
+
+The reasoning and retrieval stack sits on top of the platform components.
+
+* *Llama Stack*: the AI inference platform that serves the model and exposes a unified API for agents, tools, and vector stores.
+* *Llama 3.3 70B (`{llm_model}`)*: the agent reasoning model, served in-cluster on GPU with w8a8 quantization.
+* *LangGraph*: drives the conversation and workflow state machine inside the Agent Service.
+* *MCP (Model Context Protocol)*: provides a standardized tool interface between the agent and external systems like ServiceNow.
+* *RAG knowledge bases*: policy and catalog retrieval that gives the specialist agent up-to-date, scoped context for every request.
+
+== Production backbone
+
+These infrastructure components make the platform production-grade.
+They are not visible in the demo UI, but they are running in the background throughout.
+
+* *OpenShift Serverless / Knative Eventing*: event-driven processing between services.
+Events are the communication primitive; no service calls another directly.
+* *Streams for Apache Kafka with the Knative Kafka broker*: durable, high-throughput event streaming.
+The Knative Kafka broker bridges Kafka topics to Knative Eventing subscriptions.
+* *OpenTelemetry distributed tracing*: end-to-end traces across the Request Manager, Agent Service, Integration Dispatcher, MCP servers, and Llama Stack.
+This is what lets you show exactly what the model did and how long each step took.
+
+// Optional diagram: OpenTelemetry tracing schema across the five components.
+// TODO: add image file to content/modules/ROOT/assets/images/otel-tracing-schema.png
+// image::otel-tracing-schema.png[OpenTelemetry distributed tracing schema across platform components,link=self,window=blank]
+
+== Environment and operators
+
+The demo cluster is a production-grade OpenShift {ocp_version} deployment on AWS, provisioned via AgnosticD on an RHDP blank AWS account.
+
+The following operators must be installed and healthy before you present:
+
+* *{product_name}*: provides the AI/ML platform, model serving, and RHOAI dashboard.
+* *NVIDIA GPU Operator + Node Feature Discovery*: detects and configures the GPU nodes.
+* *OpenShift Serverless (Knative Eventing)*: required for the event-driven architecture.
+* *Streams for Apache Kafka (Knative Kafka broker enabled)*: required for durable event streaming.
+
+The GPU machineset (for example, `g6e.12xlarge` with 4x L40S GPUs) hosts `{llm_model}` in-cluster.
+The model endpoint is served via the `ai-architecture-charts` `llm-service` Helm chart.
+
+== Identity model
+
+The employee's email address is the authoritative user identity across the entire platform.
+Channels like Slack and email provide pre-authenticated identities, so no separate login screen is needed.
+
+The email travels through the Request Manager and is passed to the MCP servers, which act on the user's behalf against downstream systems.
+The ServiceNow MCP server authenticates to ServiceNow with a service account, so the end user never needs ServiceNow credentials.
+
+This design means the same request logic works identically whether the request comes from Slack, email, or a direct API call.
+
+== Presenter prerequisites
+
+Before you start the live demo, confirm all of the following:
+
+* Cluster is deployed in production mode with the operators above (or in testing / mock-eventing mode for a lighter setup).
+* The `{llm_model}` endpoint is reachable and the model pod is in `Running` state.
+* The `self-service-agent` Helm chart is deployed; all pods are `Running`; routes are created.
+* ServiceNow integration is configured (this is done manually and is outside the automated provisioning scope), or the mock ServiceNow service is running.
+
+If any of these checks fail, the demo will not complete end-to-end.
+Resolve them before opening the browser.

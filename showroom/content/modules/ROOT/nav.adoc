@@ -1,0 +1,5 @@
+* xref:index.adoc[Home]
+* xref:01-overview.adoc[Overview]
+* xref:02-details.adoc[Technical architecture and environment]
+* xref:03-module-01-laptop-refresh.adoc[Module 1: Live laptop refresh conversation]
+* xref:04-conclusion.adoc[Conclusion and next steps]

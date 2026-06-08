@@ -1,0 +1,33 @@
+= Automate IT Self-Service with AI: Laptop Refresh Live Demo
+include::partial$_attributes.adoc[]
+
+This demo shows how an AI agent built on {product_name} {ocp_version} guides an employee through a laptop refresh request from start to finish, enforcing policy, selecting hardware, and raising a ServiceNow ticket automatically.
+
+== Who this is for
+
+IT leaders, Platform Engineers, and Solution Architects evaluating AI-driven automation for IT self-service.
+
+== Demo duration
+
+45 minutes.
+
+== What this demo covers
+
+* A conversational AI agent that completes a laptop refresh request end to end
+* Automatic policy compliance against a 3-year refresh cycle using a Retrieval-Augmented Generation (RAG) knowledge base
+* Region-aware laptop catalog and automated ServiceNow ticket creation via a Model Context Protocol (MCP) server
+* The reusable, event-driven agent platform on {product_name} behind the use case
+* Business value: faster requests, higher compliance, fewer rejections, and shorter ticket close time
+
+[NOTE]
+====
+Presenter: open with the business problem before you touch the terminal. Routine IT requests like laptop refreshes are slow, inconsistently apply policy, and generate rejected tickets. Frame this demo as turning that into a fast, compliant, self-service conversation, then move to Module 1.
+====
+
+== Demo structure
+
+* xref:03-module-01-laptop-refresh.adoc[Module 1: Live laptop refresh walkthrough (~20 min)]
+
+== Source repository
+
+The full source code for this demo is available at {demo_repo_url}[{demo_repo_url}^].
