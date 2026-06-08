@@ -220,3 +220,6 @@ evaluations/results/deep_eval_results/*.json
 .DS_Store
 *.iml
 .devcontainer
+
+# Git worktrees (created locally, e.g. for the agnosticv catalog branch)
+.worktrees/
