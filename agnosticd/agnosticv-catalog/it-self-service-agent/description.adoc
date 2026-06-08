@@ -1,0 +1,32 @@
+Automate IT processes with AI-driven self-service agents on Red Hat OpenShift AI — deployed end-to-end through GitOps.
+
+This demo provisions a GPU-enabled OpenShift cluster and deploys the *IT Self-Service Agent* quickstart configured for the **laptop refresh** process. A routing agent guides employees through their request, hands off to a specialist laptop-refresh agent backed by a RAG knowledge base and a ServiceNow MCP server tool, and submits the refresh request on the employee's behalf. It showcases an agentic architecture built on Llama Stack, LangGraph, MCP servers, Knative Eventing, and Apache Kafka — the reusable platform pattern for building generative-AI IT self-service across an enterprise.
+
+The Llama-3.3-70B model is served *in-cluster* on a dedicated GPU node pool, so the environment is fully self-contained — no external inference endpoint required.
+
+*Product(s):* Red Hat OpenShift AI, Red Hat OpenShift Container Platform
+
+== Specifications
+
+* Deployer: AgnosticD V2 (GitOps delivery via OpenShift GitOps / ArgoCD)
+* OpenShift Container Platform 4.18 on AWS (3 control-plane, 3 CPU workers)
+* GPU pool: 1 x g6e.12xlarge (4 x NVIDIA L40S, 192 GiB) serving Llama-3.3-70B-w8a8
+* Operators: Red Hat OpenShift AI, NVIDIA GPU Operator + NFD, OpenShift Serverless (Knative Eventing), Streams for Apache Kafka
+* Deployment mode: Production (full event-driven architecture)
+* Authentication enabled (cluster-admin credentials in your provisioning details)
+
+== What you'll explore
+
+* Interacting with the laptop-refresh agent via CLI to complete a full request workflow
+* RAG-based knowledge bases for laptop policy and regional options
+* A ServiceNow-integrated MCP server (bundled mock by default; real instance optional)
+* Distributed tracing of agent handoffs with OpenTelemetry
+* (Optional) Slack, email, real ServiceNow, PromptGuard, safety shields, and Langfuse integrations
+
+== Supporting Materials
+
+Source quickstart: https://github.com/rh-ai-quickstart/it-self-service-agent[IT Self-Service Agent on GitHub]
+
+Business value blog: https://www.redhat.com/en/blog/manual-agentic-streamlining-it-processes-red-hat-openshift-ai[From manual to agentic]
+
+*Provisioning time:* Typically ~90–150 min (GPU cluster install + OpenShift AI + in-cluster model serving).

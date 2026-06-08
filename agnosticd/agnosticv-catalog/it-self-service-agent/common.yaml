@@ -1,0 +1,219 @@
+---
+# =============================================================================
+# AgnosticV Catalog Item — common.yaml
+# IT Self-Service Agent (Laptop Refresh) on Red Hat OpenShift AI
+# =============================================================================
+#
+# Platform: AWS (cloud_provider: ec2 / env_type: ocp4-cluster). Uses the AWS
+# IAM credentials + pull secret to IPI-install a GPU-enabled OpenShift 4
+# cluster, layer on the operators the demo's PRODUCTION MODE needs, serve
+# Llama-3.3-70B in-cluster on GPU, and deploy the application Helm chart from
+# the personal fork **via GitOps** (OpenShift GitOps / ArgoCD).
+#
+# Source application (deployed via GitOps):
+#   https://github.com/HugoPfeffer/openshift-ai-servicenow-demo  (helm/ chart)
+# Demo README........: ./README.md
+#
+# This file is the RHDP/Babylon catalog form (vars + __meta__). For a
+# babylon-free standalone deployment, use config.yaml (same vars, no __meta__).
+#
+# ----------------------------------------------------------------------------
+# ACCESS ASSUMPTIONS:
+#   AVAILABLE : AWS IAM creds (access key id + secret + STS session token),
+#               a Red Hat employee account, and an OpenShift PULL_SECRET.
+#   NOT AVAIL : every other credential (HF token, ServiceNow, Slack, SMTP,
+#               Langfuse, …) — placeholders, catalogued in CATALOG_ITEM.md.
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# AgnosticV includes (RHDP boilerplate)
+# ---------------------------------------------------------------------------
+#include /includes/agd-v2-mapping.yaml
+#include /includes/catalog-icon-rh-ai-2025.yaml
+#include /includes/terms-of-service.yaml
+#include /includes/parameters/purpose.yaml
+#include /includes/parameters/salesforce-id.yaml
+#include /includes/parameters/agnosticd_open_environment.yaml   # AWS open env (IAM + Route53)
+#include /includes/parameters/aws-regions-standard.yaml
+#include /includes/secrets/ocp4_token.yaml                      # OpenShift pull secret
+
+# ---------------------------------------------------------------------------
+# Mandatory AgnosticD variables — AWS platform
+# ---------------------------------------------------------------------------
+cloud_provider: ec2            # AWS
+env_type: ocp4-cluster         # ansible/configs/ocp4-cluster
+software_to_deploy: openshift4 # IPI install of OpenShift 4
+
+platform: labs
+purpose: development
+
+# ---------------------------------------------------------------------------
+# AWS placement
+# ---------------------------------------------------------------------------
+# g6e (L40S) GPU instances are region/AZ limited — us-east-1/us-east-2 safest.
+aws_region: us-east-2
+key_name: "{{ ssa_key_name | default('CHANGE_ME_EC2_KEY_PAIR_NAME') }}"
+
+# ---------------------------------------------------------------------------
+# OpenShift version (demo production mode requires >= 4.17)
+# ---------------------------------------------------------------------------
+ocp4_installer_version: "4.18"
+# ocp4_pull_secret supplied by /includes/secrets/ocp4_token.yaml (or secrets.yaml).
+
+# ---------------------------------------------------------------------------
+# Control plane / workers
+# ---------------------------------------------------------------------------
+master_instance_type: "m6i.2xlarge"
+master_instance_count: 3
+worker_instance_type: "m6i.4xlarge"
+worker_instance_count: 3
+
+# ===========================================================================
+# Day-2 workloads — ORDER MATTERS (NFD+GPU before AI serving; GitOps operator
+# before gitops_bootstrap).
+# ===========================================================================
+infra_workloads:
+  - ocp4_workload_authentication      # htpasswd cluster-admin
+  - ocp4_workload_le_certificates     # Let's Encrypt ingress certs
+  - ocp4_workload_machinesets         # GPU MachineSet (groups below)
+  - ocp4_workload_nvidia_gpu_setup    # NFD + NVIDIA GPU operator
+  - ocp4_workload_rhods_olm           # Red Hat OpenShift AI
+  - ocp4_workload_serverless          # OpenShift Serverless (Knative Eventing)
+  - ocp4_workload_amq_streams         # Streams for Apache Kafka operator
+  - ocp4_workload_openshift_gitops    # OpenShift GitOps (ArgoCD) operator
+  - ocp4_workload_gitops_bootstrap    # deploy demo helm chart via GitOps
+
+student_workloads: []
+
+remove_workloads:
+  - ocp4_workload_gitops_bootstrap
+
+# ===========================================================================
+# Workload: ocp4_workload_authentication (htpasswd cluster-admin)
+# ===========================================================================
+ocp4_workload_authentication_idm_type: htpasswd
+ocp4_workload_authentication_admin_user: admin
+ocp4_workload_authentication_htpasswd_user_count: 0
+ocp4_workload_authentication_remove_kubeadmin: true
+
+# ===========================================================================
+# Workload: ocp4_workload_machinesets — GPU worker pool
+# 1 x g6e.12xlarge = 4 x NVIDIA L40S (192 GiB) for Llama-3.3-70B-w8a8.
+# ===========================================================================
+ocp4_workload_machinesets_wait_for_nodes: true
+ocp4_workload_machinesets_machineset_groups:
+  - name: gpu
+    autoscale: false
+    total_replicas: 1
+    role: gpu
+    instance_type: "g6e.12xlarge"     # alt: g5.48xlarge (8x A10G)
+    root_volume_size: 300
+    taints:
+      - key: "g5-gpu"                 # == app SAFETY_TOLERATION / chart tolerations
+        value: "true"
+        effect: NoSchedule
+
+# ===========================================================================
+# Workload: ocp4_workload_nvidia_gpu_setup
+# ===========================================================================
+nfd_operator_channel: stable
+nvidia_gpu_operator_channel: v23.6
+
+# ===========================================================================
+# Workload: ocp4_workload_rhods_olm (Red Hat OpenShift AI)
+# ===========================================================================
+ocp4_workload_rhods_olm_operator_subscription_channel: stable
+ocp4_workload_rhods_olm_channel: stable
+ocp4_workload_rhods_olm_pull_secret: "{{ ocp4_pull_secret }}"
+
+# ===========================================================================
+# Workload: ocp4_workload_openshift_gitops (ArgoCD operator)
+# ===========================================================================
+ocp4_workload_openshift_gitops_channel: latest
+
+# ===========================================================================
+# Workload: ocp4_workload_gitops_bootstrap — GitOps demo delivery
+# helm_values MUST be a dict; mirrors helm/values-production.yaml (verify keys).
+# ===========================================================================
+ocp4_workload_gitops_bootstrap_repo_url: https://github.com/HugoPfeffer/openshift-ai-servicenow-demo.git
+ocp4_workload_gitops_bootstrap_repo_revision: main
+ocp4_workload_gitops_bootstrap_repo_path: helm
+ocp4_workload_gitops_bootstrap_namespace: openshift-gitops
+ocp4_workload_gitops_bootstrap_application_wait: true
+ocp4_workload_gitops_bootstrap_helm_values:
+  LLM: "llama-3-3-70b-instruct-w8a8"
+  LLM_ID: "llama-3-3-70b-instruct-w8a8"
+  LLM_MAX_TOKENS: 2048
+  SAFETY_TOLERATION: "g5-gpu"
+  HF_TOKEN: "{{ hf_token }}"                          # REQUIRED — secrets.yaml
+  POSTGRES_USER: "postgres"
+  POSTGRES_DBNAME: "rag_blueprint"
+  POSTGRES_PASSWORD: "{{ ssa_database_password }}"    # secrets.yaml
+  servicenow_enabled: false
+  SERVICENOW_INSTANCE_URL: "{{ servicenow_instance_url | default('') }}"
+  SERVICENOW_API_KEY: "{{ servicenow_api_key | default('') }}"
+  SERVICENOW_LAPTOP_REFRESH_ID: "{{ servicenow_laptop_refresh_id | default('') }}"
+  slack_enabled: false
+  SLACK_BOT_TOKEN: "{{ slack_bot_token | default('') }}"
+  SLACK_SIGNING_SECRET: "{{ slack_signing_secret | default('') }}"
+  email_enabled: false
+  SMTP_HOST: "{{ smtp_host | default('') }}"
+  SMTP_USERNAME: "{{ smtp_username | default('') }}"
+  SMTP_PASSWORD: "{{ smtp_password | default('') }}"
+  IMAP_HOST: "{{ imap_host | default('') }}"
+  safety_enabled: false
+  SAFETY: "llama-guard-3-8b"
+  SAFETY_ID: "meta-llama/Llama-Guard-3-8B"
+  PROMPTGUARD_ENABLED: false
+  LANGFUSE_ENABLED: false
+  LANGFUSE_PUBLIC_KEY: "{{ langfuse_public_key | default('') }}"
+  LANGFUSE_SECRET_KEY: "{{ langfuse_secret_key | default('') }}"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "{{ otel_exporter_otlp_endpoint | default('') }}"
+
+# ---------------------------------------------------------------------------
+# Babylon / RHDP catalog metadata
+# (Stripped out in config.yaml for standalone agnosticd deployment.)
+# ---------------------------------------------------------------------------
+__meta__:
+  asset_uuid: 87fbbb7e-dcf5-4fc6-854c-bf1862191f41
+
+  owners:
+    maintainer:
+      - name: Hugo Pfeffer
+        email: hugo.pguima@gmail.com
+    instructions:
+      - name: TBD
+        email: tbd@redhat.com
+
+  deployer:
+    scm_url: https://github.com/redhat-cop/agnosticd
+    scm_ref: development
+    virtualenv: virtualenv-ansible6
+    execution_environment:
+      image: quay.io/agnosticd/ee-multicloud:latest
+      pull: missing
+
+  sandbox_api:
+    actions:
+      destroy:
+        catch_all: false   # let remove_workloads run before sandbox release
+
+  tower:
+    timeout: 18000   # 5 h — GPU cluster install + RHOAI + model pull is slow
+
+  catalog:
+    namespace: babylon-catalog-{{ stage | default('?') }}
+    display_name: "IT Self-Service Agent (Laptop Refresh) on OpenShift AI"
+    category: Demos
+    multiuser: false
+    keywords:
+      - laptop-refresh
+      - llama-stack
+      - agentic-ai
+      - servicenow
+    labels:
+      Provider: RHDP
+      Product: Red_Hat_OpenShift_AI
+      Product_Family: Red_Hat_Cloud
+    reportingLabels:
+      primaryBU: Artificial_Intelligence

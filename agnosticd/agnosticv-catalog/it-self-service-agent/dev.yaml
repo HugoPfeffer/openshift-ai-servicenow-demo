@@ -1,0 +1,16 @@
+---
+# -------------------------------------------------------------------
+# dev.yaml — development overlay for the IT Self-Service Agent catalog
+# Tags the deployment as development for cost reporting and tracks the
+# development branch of AgnosticD. Override the gitops repo revision here
+# to test a feature branch of the demo without touching common.yaml.
+# -------------------------------------------------------------------
+purpose: development
+
+# Track a feature branch of the demo fork during development.
+# ocp4_workload_gitops_bootstrap_repo_revision: my-feature-branch
+
+__meta__:
+  deployer:
+    scm_ref: development
+    scm_type: git
