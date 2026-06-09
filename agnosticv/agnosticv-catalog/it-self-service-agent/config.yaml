@@ -47,7 +47,6 @@ purpose: development           # ephemeral / dev cost tag
 # us-east-1 / us-east-2 are the safest defaults. Confirm G/VG On-Demand vCPU
 # quota for the chosen GPU family before deploying (blank accounts start at 0).
 aws_region: us-east-2
-key_name: "{{ ssa_key_name | default('CHANGE_ME_EC2_KEY_PAIR_NAME') }}"
 
 # -------------------------------------------------------------------
 # OpenShift version (production eventing mode requires >= 4.17)

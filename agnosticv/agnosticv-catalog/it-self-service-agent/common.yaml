@@ -55,7 +55,6 @@ purpose: development
 # AWS placement
 # ---------------------------------------------------------------------------
 aws_region: us-east-2
-key_name: "{{ ssa_key_name | default('CHANGE_ME_EC2_KEY_PAIR_NAME') }}"
 
 # ---------------------------------------------------------------------------
 # OpenShift version (production eventing mode requires >= 4.17)
