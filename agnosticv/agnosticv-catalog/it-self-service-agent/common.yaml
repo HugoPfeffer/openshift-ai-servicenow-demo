@@ -166,7 +166,9 @@ ocp4_workload_gitops_bootstrap_helm_values:
       signingSecret: "{{ slack_signing_secret | default('') }}"
     apiKeys:
       snowIntegration: "{{ servicenow_api_key | default('') }}"
-  otelExporter: "{{ otel_exporter_otlp_endpoint | default('') }}"
+  # ---- OpenTelemetry (optional) — set to collector URL to enable tracing ----
+  # e.g. http://jaeger-collector.observability.svc.cluster.local:4318
+  otelExporter: ""
 
 # ---------------------------------------------------------------------------
 # Babylon / RHDP catalog metadata

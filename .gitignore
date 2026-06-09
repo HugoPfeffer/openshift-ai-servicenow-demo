@@ -230,3 +230,7 @@ agnosticd/
 # Ansible temp/runner dirs (devcontainer TMPDIR / ANSIBLE_RUNNER_ARTIFACT_DIR targets)
 .ansible-tmp/
 .ansible-runner/
+
+
+/workspace/agnosticv/agnosticv-catalog/it-self-service-agent/secrets.yaml
+secrets.yaml

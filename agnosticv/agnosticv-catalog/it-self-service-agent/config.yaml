@@ -187,11 +187,13 @@ ocp4_workload_gitops_bootstrap_helm_values:
   # ServiceNow(real): security.apiKeys.snowIntegration + mcp-servers env
   # Slack:            security.slack.botToken / signingSecret
   # PromptGuard:      promptGuard.enabled + promptGuard.huggingfaceToken
-  # OpenTelemetry:    otelExporter (+ llama-stack.otelExporter)
   security:
     slack:
       botToken: "{{ slack_bot_token | default('') }}"
       signingSecret: "{{ slack_signing_secret | default('') }}"
     apiKeys:
       snowIntegration: "{{ servicenow_api_key | default('') }}"
-  otelExporter: "{{ otel_exporter_otlp_endpoint | default('') }}"
+
+  # ---- OpenTelemetry (optional) — set to collector URL to enable tracing ----
+  # e.g. http://jaeger-collector.observability.svc.cluster.local:4318
+  otelExporter: ""
