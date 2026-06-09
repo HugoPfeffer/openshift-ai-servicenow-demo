@@ -92,7 +92,7 @@ worker_instance_count: 1
 # ===========================================================================
 infra_workloads:
   - ocp4_workload_authentication # htpasswd cluster-admin
-  - ocp4_workload_le_certificates # Let's Encrypt ingress certs (public routes)
+  - ocp4_workload_cert_manager # Let's Encrypt ingress certs via cert-manager Operator (public routes)
   - ocp4_workload_nvidia_gpu_setup # NFD + NVIDIA GPU operator (labels the GPU worker)
   - ocp4_workload_rhods_olm # Red Hat OpenShift AI (RHOAI)
   - ocp4_workload_serverless # OpenShift Serverless (Knative Eventing)
