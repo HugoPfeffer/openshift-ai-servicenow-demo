@@ -33,12 +33,12 @@
 # -------------------------------------------------------------------
 # Mandatory AgnosticD variables
 # -------------------------------------------------------------------
-cloud_provider: ec2            # AWS platform
-env_type: ocp4-cluster         # ansible/configs/ocp4-cluster
+cloud_provider: ec2 # AWS platform
+env_type: ocp4-cluster # ansible/configs/ocp4-cluster
 software_to_deploy: openshift4 # IPI install of OpenShift 4
 
 platform: labs
-purpose: development           # ephemeral / dev cost tag
+purpose: development # ephemeral / dev cost tag
 
 # -------------------------------------------------------------------
 # AWS placement
@@ -47,6 +47,18 @@ purpose: development           # ephemeral / dev cost tag
 # us-east-1 / us-east-2 are the safest defaults. Confirm G/VG On-Demand vCPU
 # quota for the chosen GPU family before deploying (blank accounts start at 0).
 aws_region: us-east-2
+
+# -------------------------------------------------------------------
+# Repos
+# -------------------------------------------------------------------
+repo_method: rhn
+update_packages: true
+
+# -------------------------------------------------------------------
+# Instance Configuration (AWS EC2)
+# -------------------------------------------------------------------
+bastion_instance_type: t3a.medium
+bastion_instance_image: RHEL94GOLD-latest
 
 # -------------------------------------------------------------------
 # OpenShift version (production eventing mode requires >= 4.17)
@@ -63,7 +75,7 @@ ocp4_installer_version: "4.18"
 # workloads schedule there too — there is no other worker. 16 vCPU / 128 GiB on
 # g6e.4xlarge is enough for RHOAI + Serverless + Kafka(1) + app + an 8B model
 # under single-user load.
-master_instance_type: "m6i.2xlarge"   # 8 vCPU / 32 GiB
+master_instance_type: "m6i.2xlarge" # 8 vCPU / 32 GiB
 master_instance_count: 3
 
 # GPU worker that also carries the platform/app. Alternatives:
@@ -79,14 +91,14 @@ worker_instance_count: 1
 # worker IS the GPU node (NFD + GPU operator label/enable it in place).
 # ===========================================================================
 infra_workloads:
-  - ocp4_workload_authentication      # htpasswd cluster-admin
-  - ocp4_workload_le_certificates     # Let's Encrypt ingress certs (public routes)
-  - ocp4_workload_nvidia_gpu_setup    # NFD + NVIDIA GPU operator (labels the GPU worker)
-  - ocp4_workload_rhods_olm           # Red Hat OpenShift AI (RHOAI)
-  - ocp4_workload_serverless          # OpenShift Serverless (Knative Eventing)
-  - ocp4_workload_amq_streams         # Streams for Apache Kafka operator
-  - ocp4_workload_openshift_gitops    # OpenShift GitOps (ArgoCD) operator
-  - ocp4_workload_gitops_bootstrap    # deploy the demo helm chart via GitOps
+  - ocp4_workload_authentication # htpasswd cluster-admin
+  - ocp4_workload_le_certificates # Let's Encrypt ingress certs (public routes)
+  - ocp4_workload_nvidia_gpu_setup # NFD + NVIDIA GPU operator (labels the GPU worker)
+  - ocp4_workload_rhods_olm # Red Hat OpenShift AI (RHOAI)
+  - ocp4_workload_serverless # OpenShift Serverless (Knative Eventing)
+  - ocp4_workload_amq_streams # Streams for Apache Kafka operator
+  - ocp4_workload_openshift_gitops # OpenShift GitOps (ArgoCD) operator
+  - ocp4_workload_gitops_bootstrap # deploy the demo helm chart via GitOps
 
 student_workloads: []
 
@@ -98,7 +110,7 @@ remove_workloads:
 # ===========================================================================
 ocp4_workload_authentication_idm_type: htpasswd
 ocp4_workload_authentication_admin_user: admin
-ocp4_workload_authentication_htpasswd_user_count: 0   # single presenter, no students
+ocp4_workload_authentication_htpasswd_user_count: 0 # single presenter, no students
 ocp4_workload_authentication_remove_kubeadmin: true
 
 # ===========================================================================
@@ -143,15 +155,15 @@ ocp4_workload_gitops_bootstrap_helm_values:
   # ---- LLM: 8B served IN-CLUSTER on the GPU (llm-service subchart ON) -------
   # `make` vars LLM / LLM_ID / HF_TOKEN -> these Helm paths.
   llm-service:
-    enabled: true                       # in-cluster serving (NOT external)
+    enabled: true # in-cluster serving (NOT external)
     secret:
-      hf_token: "{{ hf_token }}"        # HF_TOKEN — REQUIRED to pull the model
+      hf_token: "{{ hf_token }}" # HF_TOKEN — REQUIRED to pull the model
   global:
     models:
-      llama-3-1-8b-instruct:            # == LLM (model "slot" name)
+      llama-3-1-8b-instruct: # == LLM (model "slot" name)
         enabled: true
-        id: "meta-llama/Llama-3.1-8B-Instruct"   # LLM_ID (gated HF repo)
-        maxTokens: 2048                 # LLM_MAX_TOKENS
+        id: "meta-llama/Llama-3.1-8B-Instruct" # LLM_ID (gated HF repo)
+        maxTokens: 2048 # LLM_MAX_TOKENS
         # No tolerations needed: the GPU worker is untainted and carries
         # both the model and the rest of the workloads.
 
@@ -159,11 +171,11 @@ ocp4_workload_gitops_bootstrap_helm_values:
   requestManagement:
     knative:
       eventing:
-        enabled: true                   # KNATIVE_EVENTING=true (production)
+        enabled: true # KNATIVE_EVENTING=true (production)
       mockEventing:
-        enabled: false                  # MOCK_EVENTING=false
+        enabled: false # MOCK_EVENTING=false
     kafka:
-      replicas: 1                       # single broker — one user, RF effectively 1
+      replicas: 1 # single broker — one user, RF effectively 1
     requestManager:
       replicas: 1
     integrationDispatcher:
@@ -174,9 +186,9 @@ ocp4_workload_gitops_bootstrap_helm_values:
   # ---- PostgreSQL (pgvector subchart) --------------------------------------
   pgvector:
     secret:
-      user: "postgres"                  # POSTGRES_USER
-      dbname: "rag_blueprint"           # POSTGRES_DBNAME
-      password: "{{ ssa_database_password }}"   # POSTGRES_PASSWORD (secrets.yaml)
+      user: "postgres" # POSTGRES_USER
+      dbname: "rag_blueprint" # POSTGRES_DBNAME
+      password: "{{ ssa_database_password }}" # POSTGRES_PASSWORD (secrets.yaml)
 
   # ---- ServiceNow: bundled MOCK stays on -----------------------------------
   mockServiceNow:
