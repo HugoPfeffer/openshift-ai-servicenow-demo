@@ -223,3 +223,10 @@ evaluations/results/deep_eval_results/*.json
 
 # Git worktrees (created locally, e.g. for the agnosticv catalog branch)
 .worktrees/
+output/
+ansible.cfg
+agnosticd/
+
+# Ansible temp/runner dirs (devcontainer TMPDIR / ANSIBLE_RUNNER_ARTIFACT_DIR targets)
+.ansible-tmp/
+.ansible-runner/
