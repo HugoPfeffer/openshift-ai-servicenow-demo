@@ -56,6 +56,24 @@ purpose: development
 # ---------------------------------------------------------------------------
 aws_region: us-east-2
 
+# Do NOT set aws_availability_zone: it only places the BASTION and disables
+# AgnosticD's auto-AZ-selection. The GPU worker is placed by the OpenShift
+# installer via openshift_machineset_aws_zones. Re-verify offerings before
+# deploying:
+#   aws ec2 describe-instance-type-offerings --location-type availability-zone \
+#     --filters Name=instance-type,Values=g6e.4xlarge --region us-east-2
+# Verified 2026-06-10: us-east-2a, us-east-2b, us-east-2c all offer it.
+openshift_machineset_aws_zones:
+  - us-east-2a
+
+# ---------------------------------------------------------------------------
+# Repos / Bastion
+# ---------------------------------------------------------------------------
+repo_method: rhn
+update_packages: true
+bastion_instance_type: t3a.medium
+bastion_instance_image: RHEL94GOLD-latest
+
 # ---------------------------------------------------------------------------
 # OpenShift version (production eventing mode requires >= 4.17)
 # ---------------------------------------------------------------------------
@@ -72,6 +90,11 @@ master_instance_count: 3
 worker_instance_type: "g6e.4xlarge"
 worker_instance_count: 1
 
+# Root volume for the all-in-one worker: ~16 GB model weights + RHOAI/GPU/
+# Serverless/Kafka images. The ec2 defaults (gp2 / 100 GB) are too small.
+worker_storage_type: gp3
+worker_storage_size: 300
+
 # ===========================================================================
 # Day-2 workloads — production operators + GPU + in-cluster model + GitOps.
 # No ocp4_workload_machinesets: the single default worker IS the GPU node.
@@ -80,7 +103,7 @@ infra_workloads:
   - ocp4_workload_authentication      # htpasswd cluster-admin
   - ocp4_workload_cert_manager        # Let's Encrypt ingress certs via cert-manager Operator
   - ocp4_workload_nvidia_gpu_setup    # NFD + NVIDIA GPU operator
-  - ocp4_workload_rhods_olm           # Red Hat OpenShift AI (RHOAI)
+  - ocp4_workload_openshift_ai        # Red Hat OpenShift AI (RHOAI) + DataScienceCluster
   - ocp4_workload_serverless          # OpenShift Serverless (Knative Eventing)
   - ocp4_workload_amq_streams         # Streams for Apache Kafka operator
   - ocp4_workload_openshift_gitops    # OpenShift GitOps (ArgoCD) operator
@@ -123,16 +146,53 @@ nvidia_gpu_operator_channel: v25.3
 nvidia_gpu_operator_starting_csv: ""
 
 # ===========================================================================
-# Workload: ocp4_workload_rhods_olm (Red Hat OpenShift AI)
+# Workload: ocp4_workload_openshift_ai (Red Hat OpenShift AI)
+# ---------------------------------------------------------------------------
+# Replaces ocp4_workload_rhods_olm, which installs from a stale QE catalog
+# image and hangs with no InstallPlan. Subscribes to redhat-operators and
+# creates the DataScienceCluster. Pin per rhdp/OCP4_RAD_EA_RS_WKSP — that
+# catalog warns rhods-operator >= 2.22 fails to finish loading some models.
 # ===========================================================================
-ocp4_workload_rhods_olm_operator_subscription_channel: stable
-ocp4_workload_rhods_olm_channel: stable
-ocp4_workload_rhods_olm_pull_secret: "{{ ocp4_pull_secret }}"
+ocp4_workload_openshift_ai_channel: stable-2.19
+ocp4_workload_openshift_ai_starting_csv: rhods-operator.2.19.2
+ocp4_workload_openshift_ai_automatic_install_plan_approval: false
+ocp4_workload_openshift_ai_kserve: Managed
+# KServe in RawDeployment mode, RHOAI-managed Knative Serving REMOVED:
+# ocp4_workload_serverless creates its own KnativeServing (ownership
+# conflict if Managed) and Serverless-mode KServe would require Service
+# Mesh. The demo's llm-service serves vLLM as a plain Deployment.
+ocp4_workload_openshift_ai_kserve_config:
+  managementState: Managed
+  defaultDeploymentMode: RawDeployment
+  serving:
+    managementState: Removed
+    name: knative-serving
+
+# ===========================================================================
+# Workload: ocp4_workload_serverless (Knative Serving + Eventing)
+# ---------------------------------------------------------------------------
+# Role defaults install both KnativeServing and KnativeEventing. The role
+# does NOT create a KnativeKafka CR — the Kafka-backed broker class needs
+# one; it is delivered by the demo helm chart (sync-wave after the Kafka
+# cluster CR, replicationFactor 1 to match kafka.replicas=1).
+# ===========================================================================
+
+# ===========================================================================
+# Workload: ocp4_workload_amq_streams (Streams for Apache Kafka)
+# ---------------------------------------------------------------------------
+# Pinned instead of the catalog defaultChannel for reproducible reprovisions.
+# Verify: oc get packagemanifest amq-streams -o jsonpath='{.status.channels[*].name}'
+# ===========================================================================
+ocp4_workload_amq_streams_channel: amq-streams-2.9.x
 
 # ===========================================================================
 # Workload: ocp4_workload_openshift_gitops (ArgoCD operator)
+# ---------------------------------------------------------------------------
+# Pinned instead of `latest` for reproducible reprovisions. Verify:
+#   oc get packagemanifest openshift-gitops-operator \
+#     -o jsonpath='{.status.channels[*].name}'
 # ===========================================================================
-ocp4_workload_openshift_gitops_channel: latest
+ocp4_workload_openshift_gitops_channel: gitops-1.18
 
 # ===========================================================================
 # Workload: ocp4_workload_gitops_bootstrap — GitOps demo delivery
@@ -143,7 +203,12 @@ ocp4_workload_gitops_bootstrap_repo_url: https://github.com/HugoPfeffer/openshif
 ocp4_workload_gitops_bootstrap_repo_revision: main
 ocp4_workload_gitops_bootstrap_repo_path: helm
 ocp4_workload_gitops_bootstrap_namespace: openshift-gitops
-ocp4_workload_gitops_bootstrap_application_wait: true
+# Do not hard-fail provisioning on app health: the model pod needs a long HF
+# weight download (~16 GB) on a freshly-labeled GPU node. Health is
+# best-effort with bounded retries (values match role defaults).
+ocp4_workload_gitops_bootstrap_application_wait: false
+ocp4_workload_gitops_bootstrap_application_health_retries: 90
+ocp4_workload_gitops_bootstrap_application_health_ignore: true
 ocp4_workload_gitops_bootstrap_helm_values:
   llm-service:
     enabled: true                       # in-cluster GPU serving

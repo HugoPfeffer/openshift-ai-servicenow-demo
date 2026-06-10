@@ -1,0 +1,17 @@
+---
+# -------------------------------------------------------------------
+# prod.yaml — production overlay for the IT Self-Service Agent catalog
+# Tags the deployment for cost reporting and pins the AgnosticD ref so
+# production deployments are reproducible (convention per
+# rhdp/OCP4_RAD_EA_RS_WKSP). Pin scm_ref to a release tag once one is
+# cut; until then it tracks the same ref as common.yaml.
+# -------------------------------------------------------------------
+purpose: production
+
+# Production deployments track main of the demo fork.
+ocp4_workload_gitops_bootstrap_repo_revision: main
+
+__meta__:
+  deployer:
+    scm_ref: development # TODO: pin to a release tag for true reproducibility
+    scm_type: git
