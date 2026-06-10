@@ -229,6 +229,25 @@ ocp4_workload_amq_streams_channel: amq-streams-2.9.x
 # ===========================================================================
 ocp4_workload_openshift_gitops_channel: gitops-1.20
 
+# RBAC so the OpenShift admin user can SEE/manage field-sourced apps in the
+# ArgoCD UI. Without this, the stock openshift-gitops policy grants admin only
+# to the OpenShift groups system:cluster-admins / cluster-admins (defaultPolicy
+# is empty = no access). Our login is the htpasswd `admin` user (see
+# ocp4_workload_authentication_admin_user), which has cluster-admin via a
+# ClusterRoleBinding — that does NOT make it a member of those groups, and Dex
+# never returns system:cluster-admins for it (gitops-operator issue #246). So
+# the bootstrap Application stays invisible until we add a per-user grant.
+# scopes MUST include `name` so the `g, <user>, role:admin` rule matches a
+# username with no group membership ([name,groups] is the proven field default).
+ocp4_workload_openshift_gitops_rbac_update: true
+ocp4_workload_openshift_gitops_rbac_policy: |
+  g, system:cluster-admins, role:admin
+  g, {{ ocp4_workload_authentication_admin_user }}, role:admin
+ocp4_workload_openshift_gitops_rbac_scopes: '[name,groups]'
+# Grant the ArgoCD application-controller SA cluster-admin so the app-of-apps
+# can actually sync cluster-scoped resources (operators, DSC, etc.).
+ocp4_workload_openshift_gitops_setup_cluster_admin: true
+
 # ===========================================================================
 # Workload: ocp4_workload_gitops_bootstrap — GitOps demo delivery
 # ---------------------------------------------------------------------------
@@ -241,11 +260,24 @@ ocp4_workload_gitops_bootstrap_repo_url: https://github.com/HugoPfeffer/openshif
 ocp4_workload_gitops_bootstrap_repo_revision: main
 ocp4_workload_gitops_bootstrap_repo_path: helm
 ocp4_workload_gitops_bootstrap_namespace: openshift-gitops
-# Do not hard-fail provisioning on app health: the model pod needs a long HF
-# weight download (~16 GB) on a freshly-labeled GPU node. Health is
-# best-effort with bounded retries (values match role defaults; set
-# explicitly to pin behavior). Verify app convergence post-provision:
-#   oc get applications -n openshift-gitops
+# Do not hard-fail OR stall provisioning on ArgoCD app health: the model pod
+# needs a long HF weight download (~16 GB) on a freshly-labeled GPU node, and a
+# failed/never-syncing app must never abort AgnosticD — troubleshooting is done
+# manually post-provision. The role runs TWO independent waits with SEPARATE
+# variable families; both must be tamed:
+#   1. "wait bootstrap argocd application is healthy and synced" — the
+#      app-of-apps wait. Governed by _health_retries (default 60 x 10s = 10 min)
+#      and _health_ignore. This is the task that was observed hanging because
+#      these two were left at defaults. _health_retries: 2 (~20s) matches the
+#      proven field pattern (etx-ai-superlab3, 15+ summit-2026 4.20 catalogs);
+#      _health_ignore: true keeps it non-fatal.
+#   2. "Validate all applications ... healthy and synced" — child-app wait,
+#      gated by _application_wait. Kept false so it is skipped entirely. (Note:
+#      that task has no ignore_errors in the role, so _application_health_ignore
+#      is inert; _application_wait: false is the only safe lever for it.)
+# Verify app convergence post-provision: oc get applications -n openshift-gitops
+ocp4_workload_gitops_bootstrap_health_retries: 2
+ocp4_workload_gitops_bootstrap_health_ignore: true
 ocp4_workload_gitops_bootstrap_application_wait: false
 ocp4_workload_gitops_bootstrap_application_health_retries: 90
 ocp4_workload_gitops_bootstrap_application_health_ignore: true
