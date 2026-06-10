@@ -40,6 +40,7 @@ software_to_deploy: openshift4 # IPI install of OpenShift 4
 platform: labs
 purpose: development # ephemeral / dev cost tag
 
+output_dir: "/workspace/output/{{ guid }}"
 # -------------------------------------------------------------------
 # AWS placement
 # -------------------------------------------------------------------
@@ -114,10 +115,33 @@ ocp4_workload_authentication_htpasswd_user_count: 0 # single presenter, no stude
 ocp4_workload_authentication_remove_kubeadmin: true
 
 # ===========================================================================
+# Workload: ocp4_workload_cert_manager (Let's Encrypt ingress certs)
+# ===========================================================================
+# The role default (stable-v1.14) does not exist in the OCP 4.18+
+# redhat-operators catalog, so OLM never creates an InstallPlan.
+# stable-v1 is the version-agnostic channel available on all OCP versions.
+ocp4_workload_cert_manager_channel: stable-v1
+
+# ===========================================================================
 # Workload: ocp4_workload_nvidia_gpu_setup (NFD + NVIDIA GPU operator)
+# ---------------------------------------------------------------------------
+# Same failure mode as cert-manager: the role defaults pin channels/CSVs that
+# no longer exist in the OCP 4.18 catalogs, so OLM never creates an
+# InstallPlan and the workload times out waiting for it.
+#   * nfd_operator_starting_csv default pins an OCP 4.12-era CSV -> blank it
+#     so OLM installs the channel head.
+#   * nfd_operator_operand_image default pins the v4.17 operand -> blank it
+#     so the NFD operator deploys the operand matching its own version.
+#   * nvidia_gpu_operator_channel default v23.6 is gone from
+#     certified-operators and does not support OCP 4.18; v25.3 is the first
+#     GPU operator release with 4.18 support.
+#   * nvidia_gpu_operator_starting_csv default pins v23.6.0 -> blank it.
 # ===========================================================================
 nfd_operator_channel: stable
-nvidia_gpu_operator_channel: v23.6
+nfd_operator_starting_csv: ""
+nfd_operator_operand_image: ""
+nvidia_gpu_operator_channel: v25.3
+nvidia_gpu_operator_starting_csv: ""
 
 # ===========================================================================
 # Workload: ocp4_workload_rhods_olm (Red Hat OpenShift AI)

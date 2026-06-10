@@ -100,10 +100,27 @@ ocp4_workload_authentication_htpasswd_user_count: 0
 ocp4_workload_authentication_remove_kubeadmin: true
 
 # ===========================================================================
+# Workload: ocp4_workload_cert_manager (Let's Encrypt ingress certs)
+# ---------------------------------------------------------------------------
+# The role default (stable-v1.14) does not exist in the OCP 4.18+
+# redhat-operators catalog, so OLM never creates an InstallPlan.
+# stable-v1 is the version-agnostic channel available on all OCP versions.
+# ===========================================================================
+ocp4_workload_cert_manager_channel: stable-v1
+
+# ===========================================================================
 # Workload: ocp4_workload_nvidia_gpu_setup
+# ---------------------------------------------------------------------------
+# Override stale role defaults (OCP 4.12-era CSVs / v23.6 channel) that no
+# longer exist in the OCP 4.18 catalogs — OLM would never create an
+# InstallPlan (same failure mode as cert-manager's stable-v1.14 default).
+# GPU operator v25.3 is the first release supporting OCP 4.18.
 # ===========================================================================
 nfd_operator_channel: stable
-nvidia_gpu_operator_channel: v23.6
+nfd_operator_starting_csv: ""
+nfd_operator_operand_image: ""
+nvidia_gpu_operator_channel: v25.3
+nvidia_gpu_operator_starting_csv: ""
 
 # ===========================================================================
 # Workload: ocp4_workload_rhods_olm (Red Hat OpenShift AI)
