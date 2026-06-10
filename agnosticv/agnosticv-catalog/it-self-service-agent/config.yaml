@@ -76,8 +76,10 @@ bastion_instance_image: RHEL94GOLD-latest
 
 # -------------------------------------------------------------------
 # OpenShift version (production eventing mode requires >= 4.17)
+# 4.20 operator pairings verified 2026-06-10: RHOAI stable-2.25 (only 2.x
+# supporting 4.20), GPU operator v26.3, GitOps 1.20, Streams 2.9 (4.14+).
 # -------------------------------------------------------------------
-ocp4_installer_version: "4.18"
+ocp4_installer_version: "4.20"
 # ocp4_pull_secret provided via secrets.yaml.
 
 # -------------------------------------------------------------------
@@ -145,21 +147,21 @@ ocp4_workload_cert_manager_channel: stable-v1
 # Workload: ocp4_workload_nvidia_gpu_setup (NFD + NVIDIA GPU operator)
 # ---------------------------------------------------------------------------
 # Same failure mode as cert-manager: the role defaults pin channels/CSVs that
-# no longer exist in the OCP 4.18 catalogs, so OLM never creates an
+# no longer exist in current catalogs, so OLM never creates an
 # InstallPlan and the workload times out waiting for it.
 #   * nfd_operator_starting_csv default pins an OCP 4.12-era CSV -> blank it
 #     so OLM installs the channel head.
 #   * nfd_operator_operand_image default pins the v4.17 operand -> blank it
 #     so the NFD operator deploys the operand matching its own version.
 #   * nvidia_gpu_operator_channel default v23.6 is gone from
-#     certified-operators and does not support OCP 4.18; v25.3 is the first
-#     GPU operator release with 4.18 support.
+#     certified-operators; v26.3 is the current supported release as of
+#     2026-06 (v25.3 EOL, v25.10 deprecated) and covers RHCOS 4.17-4.21.
 #   * nvidia_gpu_operator_starting_csv default pins v23.6.0 -> blank it.
 # ===========================================================================
 nfd_operator_channel: stable
 nfd_operator_starting_csv: ""
 nfd_operator_operand_image: ""
-nvidia_gpu_operator_channel: v25.3
+nvidia_gpu_operator_channel: v26.3
 nvidia_gpu_operator_starting_csv: ""
 
 # ===========================================================================
@@ -169,11 +171,12 @@ nvidia_gpu_operator_starting_csv: ""
 # image (quay.io/modh/qe-catalog-source:v180-14) and hangs with no
 # InstallPlan on current OCP. This role subscribes to the standard
 # redhat-operators catalog and creates the DataScienceCluster.
-# Production pin (rhdp/OCP4_RAD_EA_RS_WKSP): 2.19.2 — that catalog warns
-# that rhods-operator >= 2.22 fails to finish loading some models.
+# RHOAI 2.25 is the ONLY 2.x release supporting OCP 4.20 (Red Hat supported
+# configurations matrix, verified 2026-06-10). Production pin per
+# agd_v2/etx-ai-superlab3 and rhdp/OCP4_RAD_EA_RS_WKSP dev (OCP 4.20.13).
 # ===========================================================================
-ocp4_workload_openshift_ai_channel: stable-2.19
-ocp4_workload_openshift_ai_starting_csv: rhods-operator.2.19.2
+ocp4_workload_openshift_ai_channel: stable-2.25
+ocp4_workload_openshift_ai_starting_csv: rhods-operator.2.25.0
 ocp4_workload_openshift_ai_automatic_install_plan_approval: false
 ocp4_workload_openshift_ai_kserve: Managed
 # KServe in RawDeployment mode with RHOAI-managed Knative Serving REMOVED:
@@ -209,6 +212,9 @@ ocp4_workload_openshift_ai_kserve_config:
 # Pin the channel instead of relying on the catalog defaultChannel so
 # reprovisions are reproducible. Verify it exists before deploying:
 #   oc get packagemanifest amq-streams -o jsonpath='{.status.channels[*].name}'
+# Streams 2.9 supports OCP 4.14+ (incl. 4.20). Do NOT move to a 3.x channel
+# without migrating the demo chart's Kafka CR: Streams 3.x requires
+# KRaft-based clusters and Kafka 4.x (ZooKeeper mode unsupported).
 # ===========================================================================
 ocp4_workload_amq_streams_channel: amq-streams-2.9.x
 
@@ -219,8 +225,9 @@ ocp4_workload_amq_streams_channel: amq-streams-2.9.x
 # channel exists before deploying:
 #   oc get packagemanifest openshift-gitops-operator \
 #     -o jsonpath='{.status.channels[*].name}'
+# GitOps 1.19/1.20 both support OCP 4.20; 1.20 is the newest GA channel.
 # ===========================================================================
-ocp4_workload_openshift_gitops_channel: gitops-1.18
+ocp4_workload_openshift_gitops_channel: gitops-1.20
 
 # ===========================================================================
 # Workload: ocp4_workload_gitops_bootstrap — GitOps demo delivery

@@ -76,8 +76,10 @@ bastion_instance_image: RHEL94GOLD-latest
 
 # ---------------------------------------------------------------------------
 # OpenShift version (production eventing mode requires >= 4.17)
+# 4.20 operator pairings verified 2026-06-10: RHOAI stable-2.25 (only 2.x
+# supporting 4.20), GPU operator v26.3, GitOps 1.20, Streams 2.9 (4.14+).
 # ---------------------------------------------------------------------------
-ocp4_installer_version: "4.18"
+ocp4_installer_version: "4.20"
 
 # ---------------------------------------------------------------------------
 # Cluster topology — 4 nodes (single-user minimal)
@@ -135,14 +137,15 @@ ocp4_workload_cert_manager_channel: stable-v1
 # Workload: ocp4_workload_nvidia_gpu_setup
 # ---------------------------------------------------------------------------
 # Override stale role defaults (OCP 4.12-era CSVs / v23.6 channel) that no
-# longer exist in the OCP 4.18 catalogs — OLM would never create an
-# InstallPlan (same failure mode as cert-manager's stable-v1.14 default).
-# GPU operator v25.3 is the first release supporting OCP 4.18.
+# longer exist in current catalogs — OLM would never create an InstallPlan
+# (same failure mode as cert-manager's stable-v1.14 default).
+# GPU operator v26.3 is the current supported release as of 2026-06
+# (v25.3 EOL, v25.10 deprecated) and covers RHCOS 4.17-4.21.
 # ===========================================================================
 nfd_operator_channel: stable
 nfd_operator_starting_csv: ""
 nfd_operator_operand_image: ""
-nvidia_gpu_operator_channel: v25.3
+nvidia_gpu_operator_channel: v26.3
 nvidia_gpu_operator_starting_csv: ""
 
 # ===========================================================================
@@ -150,11 +153,12 @@ nvidia_gpu_operator_starting_csv: ""
 # ---------------------------------------------------------------------------
 # Replaces ocp4_workload_rhods_olm, which installs from a stale QE catalog
 # image and hangs with no InstallPlan. Subscribes to redhat-operators and
-# creates the DataScienceCluster. Pin per rhdp/OCP4_RAD_EA_RS_WKSP — that
-# catalog warns rhods-operator >= 2.22 fails to finish loading some models.
+# creates the DataScienceCluster. RHOAI 2.25 is the ONLY 2.x release
+# supporting OCP 4.20 (Red Hat supported configurations matrix, verified
+# 2026-06-10). Pin per agd_v2/etx-ai-superlab3 and rhdp dev (OCP 4.20.13).
 # ===========================================================================
-ocp4_workload_openshift_ai_channel: stable-2.19
-ocp4_workload_openshift_ai_starting_csv: rhods-operator.2.19.2
+ocp4_workload_openshift_ai_channel: stable-2.25
+ocp4_workload_openshift_ai_starting_csv: rhods-operator.2.25.0
 ocp4_workload_openshift_ai_automatic_install_plan_approval: false
 ocp4_workload_openshift_ai_kserve: Managed
 # KServe in RawDeployment mode, RHOAI-managed Knative Serving REMOVED:
@@ -182,6 +186,9 @@ ocp4_workload_openshift_ai_kserve_config:
 # ---------------------------------------------------------------------------
 # Pinned instead of the catalog defaultChannel for reproducible reprovisions.
 # Verify: oc get packagemanifest amq-streams -o jsonpath='{.status.channels[*].name}'
+# Streams 2.9 supports OCP 4.14+ (incl. 4.20). Do NOT move to a 3.x channel
+# without migrating the demo chart's Kafka CR: Streams 3.x requires
+# KRaft-based clusters and Kafka 4.x (ZooKeeper mode unsupported).
 # ===========================================================================
 ocp4_workload_amq_streams_channel: amq-streams-2.9.x
 
@@ -191,8 +198,9 @@ ocp4_workload_amq_streams_channel: amq-streams-2.9.x
 # Pinned instead of `latest` for reproducible reprovisions. Verify:
 #   oc get packagemanifest openshift-gitops-operator \
 #     -o jsonpath='{.status.channels[*].name}'
+# GitOps 1.19/1.20 both support OCP 4.20; 1.20 is the newest GA channel.
 # ===========================================================================
-ocp4_workload_openshift_gitops_channel: gitops-1.18
+ocp4_workload_openshift_gitops_channel: gitops-1.20
 
 # ===========================================================================
 # Workload: ocp4_workload_gitops_bootstrap — GitOps demo delivery
